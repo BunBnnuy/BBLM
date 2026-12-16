@@ -152,7 +152,7 @@ The separate BOOTH Forum Link Helper can send a forum download to BB's LibMan:
 
 - It sends the download URL, the BOOTH item link, and any archive password found in the topic over `bunslm://external`
 - Pixeldrain downloads directly through its API
-- Workupload and Cloudflare-protected `/hidelinks/` links open a window. BB's LibMan fills and confirms the password page, clicks **Download**, dismisses ad overlays, minimizes the window when the download starts, and closes it when every file is done. If nothing starts within 10 seconds, the window comes back so you can help
+- Workupload and Cloudflare-protected `/hidelinks/` links open a window. BB's LibMan fills and confirms the password page, minimizes the window when the download starts, and closes it when every file is done. Click **Download** in the window to start the download
 - The password is read from an English label in the post (`PW:`, `Password:`, `Pass =`, `PWD -`, `Archive password:`). It is saved in `meta.json` as `archivePassword`, shown as a 🔑 badge on the asset card (click to copy), and editable in the asset window
 - The file is linked to the BOOTH item. If the asset already exists, the file is appended to it
 - Enable `BunsLM://` in **Settings → General → URL Schemes**

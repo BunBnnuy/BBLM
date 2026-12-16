@@ -6,6 +6,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+---
+
+## [1.8.1] — 2026-12-16
+
+### Changed
+
+- **External downloads no longer click Download automatically** — BB's LibMan keeps the automatic password entry on the workupload password page, but you click **Download** in the window yourself. Ad overlays are no longer dismissed automatically. The window still minimizes when a download starts and closes it when every file is done.
+
+---
+
 ## [1.8.0] — 2026-11-24
 
 ### Added

@@ -883,12 +883,9 @@ function downloadExternalWithWindow({ pageUrl, tmpDir, onProgress, title = 'Down
     let downloadSeq = 0;
     let activeDownloads = 0;
     let backgrounded = false;
-    let autoClickTimer = null;
-    let autoClickAttempts = 0;
-    let archiveTried = false;
-    let filesTried = false;
+    let passwordTimer = null;
+    let passwordAttempts = 0;
     let passwordTried = false;
-    let closeClicks = 0;
     let closeTimer = null;
     const downloads = [];
     const session = win.webContents.session;
@@ -901,7 +898,7 @@ function downloadExternalWithWindow({ pageUrl, tmpDir, onProgress, title = 'Down
 
     const cleanup = () => {
       if (timeout) clearTimeout(timeout);
-      if (autoClickTimer) clearTimeout(autoClickTimer);
+      if (passwordTimer) clearTimeout(passwordTimer);
       if (closeTimer) clearTimeout(closeTimer);
       session.removeListener('will-download', onWillDownload);
     };
@@ -946,10 +943,9 @@ function downloadExternalWithWindow({ pageUrl, tmpDir, onProgress, title = 'Down
       win.webContents.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
     };
 
-    const findTargets = () => win.webContents.executeJavaScript(`(() => {
-      const elements = [...document.querySelectorAll('a, button, input[type="submit"]')];
-      const text = (el) => ((el.textContent || el.value || '') + ' ' + (el.getAttribute('aria-label') || '')).replace(/\\s+/g, ' ').trim().toLowerCase();
+    const findPasswordTarget = () => win.webContents.executeJavaScript(`(() => {
       const center = (el) => {
+        if (!el) return null;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return null;
         const x = Math.round(rect.left + rect.width / 2);
@@ -959,33 +955,12 @@ function downloadExternalWithWindow({ pageUrl, tmpDir, onProgress, title = 'Down
         if (hit && hit !== el && !el.contains(hit)) return null;
         return { x, y };
       };
-      const archive = elements.find((el) => text(el).includes('download archive'));
-      const files = elements
-        .filter((el) => {
-          const value = text(el);
-          return value === 'download' || (value.includes('download') && !value.includes('archive'));
-        })
-        .map(center)
-        .filter(Boolean);
-      const passwordInput = document.querySelector('input[type="password"]');
+      const input = document.querySelector('input[type="password"]');
+      if (!input) return null;
+      const text = (el) => ((el.textContent || el.value || '') + ' ' + (el.getAttribute('aria-label') || '')).replace(/\\s+/g, ' ').trim().toLowerCase();
+      const elements = [...document.querySelectorAll('a, button, input[type="submit"]')];
       const confirm = elements.find((el) => /^(confirm|submit|continue|unlock|open)$/i.test(text(el)));
-      const password = passwordInput
-        ? { input: center(passwordInput), confirm: confirm ? center(confirm) : null }
-        : null;
-      const closes = [...document.querySelectorAll('a, button, [role="button"], span, div')]
-        .filter((el) => {
-          const rect = el.getBoundingClientRect();
-          if (rect.width <= 0 || rect.height <= 0 || rect.width > 400 || rect.height > 160) return false;
-          const value = text(el);
-          if (/^(close|×|✕|x|skip|skip ad|dismiss|no thanks|continue to download)$/i.test(value)) return true;
-          return /(close|dismiss|skip)/i.test(el.getAttribute('aria-label') || '');
-        })
-        .map((el) => {
-          const point = center(el);
-          return point ? { ...point, label: (el.className || el.tagName) + ':' + text(el).slice(0, 40) } : null;
-        })
-        .filter(Boolean);
-      return { password, archive: archive ? center(archive) : null, files, closes };
+      return { input: center(input), confirm: confirm ? center(confirm) : null };
     })()`, true);
 
     const enterPassword = (target) => {
@@ -1012,76 +987,30 @@ function downloadExternalWithWindow({ pageUrl, tmpDir, onProgress, title = 'Down
       }).catch(() => {});
     };
 
-    const clickFiles = (points) => {
-      if (filesTried || settled) return;
-      filesTried = true;
-      points.forEach((point, index) => {
-        setTimeout(() => clickAt(point.x, point.y), index * 900);
-      });
-      console.log('[external-window] auto-click files:', points.length);
-    };
-
-    const showIfNoDownload = (delayMs) => {
-      setTimeout(() => {
-        if (settled || downloads.length > 0 || activeDownloads > 0) return;
-        try {
-          win.restore();
-          win.show();
-          win.focus();
-        } catch {
-          // The window may already be gone.
-        }
-        console.log('[external-window] no download started; window left visible');
-      }, delayMs);
-    };
-
-    const autoClickDownload = async () => {
-      if (settled || downloads.length > 0 || activeDownloads > 0) return;
-      let targets = null;
+    const tryPassword = async () => {
+      if (settled || downloads.length > 0 || activeDownloads > 0 || passwordTried || !archivePassword) return;
+      let target = null;
       try {
-        targets = await findTargets();
+        target = await findPasswordTarget();
       } catch {
-        targets = null;
+        target = null;
       }
-      if (targets && targets.password && targets.password.input && !passwordTried) {
+      if (settled || downloads.length > 0 || activeDownloads > 0 || passwordTried) return;
+      if (target && target.input) {
         passwordTried = true;
-        enterPassword(targets.password);
+        enterPassword(target);
         console.log('[external-window] password submitted');
-        showIfNoDownload(10000);
         return;
       }
-      if (targets && targets.archive && !archiveTried) {
-        archiveTried = true;
-        clickAt(targets.archive.x, targets.archive.y);
-        console.log('[external-window] auto-click archive at', targets.archive);
-        showIfNoDownload(10000);
-        return;
-      }
-      if (targets && targets.files.length > 0 && !filesTried) {
-        clickFiles(targets.files);
-        showIfNoDownload(10000);
-        autoClickTimer = setTimeout(autoClickDownload, 8000);
-        return;
-      }
-      if (targets && targets.closes.length > 0 && closeClicks < 3) {
-        closeClicks += 1;
-        clickAt(targets.closes[0].x, targets.closes[0].y);
-        console.log('[external-window] dismissed overlay:', targets.closes[0].label);
-        filesTried = false;
-        archiveTried = false;
-        autoClickAttempts = 0;
-        autoClickTimer = setTimeout(autoClickDownload, 2500);
-        return;
-      }
-      autoClickAttempts += 1;
-      if (autoClickAttempts < 20 && !settled) autoClickTimer = setTimeout(autoClickDownload, 1500);
+      passwordAttempts += 1;
+      if (passwordAttempts < 20 && !settled) passwordTimer = setTimeout(tryPassword, 1500);
     };
 
-    const startAutoClick = () => {
-      if (settled || downloads.length > 0 || activeDownloads > 0) return;
-      if (autoClickTimer) clearTimeout(autoClickTimer);
-      autoClickAttempts = 0;
-      autoClickTimer = setTimeout(autoClickDownload, 1500);
+    const startPasswordEntry = () => {
+      if (settled || downloads.length > 0 || activeDownloads > 0 || passwordTried || !archivePassword) return;
+      if (passwordTimer) clearTimeout(passwordTimer);
+      passwordAttempts = 0;
+      passwordTimer = setTimeout(tryPassword, 1500);
     };
 
     const onWillDownload = (_event, item) => {
@@ -1172,7 +1101,7 @@ function downloadExternalWithWindow({ pageUrl, tmpDir, onProgress, title = 'Down
       console.warn('[external-window] load failed:', { errorCode, errorDescription, validatedURL, isMainFrame });
     });
 
-    win.webContents.on('did-finish-load', startAutoClick);
+    win.webContents.on('did-finish-load', startPasswordEntry);
 
     armTimeout();
     win.loadURL(pageUrl).catch((error) => {

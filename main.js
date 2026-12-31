@@ -2092,6 +2092,23 @@ function pageNeedsSignIn(win) {
     `Boolean(document.querySelector('a[href*="/users/sign_in"]'))`, false);
 }
 
+// True when Booth stops an R-18 item behind its age confirmation page.
+function pageNeedsAgeApproval(win) {
+  return win.webContents.executeJavaScript(
+    `Boolean(document.querySelector('.js-approve-adult'))`, false);
+}
+
+// Booth's [Yes] button sets the adult cookie and reloads the item page.
+function approveBoothAdultContent(win) {
+  return win.webContents.executeJavaScript(
+    `(() => {
+      const button = document.querySelector('.js-approve-adult a, .js-approve-adult');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`, false);
+}
+
 function findBoothItemDeeplinks(itemId) {
   return new Promise((resolve, reject) => {
     if (!/^\d{1,20}$/.test(String(itemId))) return reject(new Error('Invalid Booth item id'));
@@ -2118,6 +2135,7 @@ function findBoothItemDeeplinks(itemId) {
     let timer = null;
     let awaitingSignIn = false;
     let signInAttempted = false;
+    let adultApproved = false;
 
     const finish = (err, urls) => {
       if (settled) return;
@@ -2160,6 +2178,15 @@ function findBoothItemDeeplinks(itemId) {
       }
 
       try {
+        // R-18 items open on Booth's age confirmation page first. Confirm it
+        // once (same as clicking [Yes]) so the normal item page loads with the
+        // download menu. The reload fires did-finish-load again.
+        if (!adultApproved && await pageNeedsAgeApproval(win).catch(() => false)) {
+          adultApproved = true;
+          armTimeout(45000);
+          await approveBoothAdultContent(win);
+          return;
+        }
         let urls = await extractBlmDeeplinksFromPage(win);
         if (urls.length === 0) {
           // The download menu can render after the page load event.

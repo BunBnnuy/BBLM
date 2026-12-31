@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.2] — 2026-12-31
+
+### Fixed
+
+- **Download R-18 BOOTH items from a link** — when BOOTH showed its age confirmation page for an adult item, the hidden download window found no download link and reported *"No Booth download link was found"*. BB's LibMan now confirms the age gate once (same as clicking **Yes**) and reads the download links after the page reloads. This works from the desktop app, the web library, and Booth Free Items.
+
+---
+
 ## [1.8.1] — 2026-12-16
 
 ### Changed

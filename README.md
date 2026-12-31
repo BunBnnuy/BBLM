@@ -56,7 +56,7 @@ A dedicated tab that automatically scans Booth.pm for ¥0 VRChat items:
 - **Price range display** — shows the full price range when an item has both free and paid tiers
 - **Grid or List view** — switch between a compact list and a thumbnail grid, remembered across sessions
 - **Paginated list** — thumbnail, name, and price shown in a clean 20-item paginated list; click any row to open the item on Booth
-- **One-click download** — the Download button triggers the full download flow internally (no browser tab opens); a Booth login window appears automatically the first time if needed, and the session is remembered for all future downloads
+- **One-click download** — the Download button triggers the full download flow internally (no browser tab opens); a Booth login window appears automatically the first time if needed, and the session is remembered for all future downloads; R-18 items confirm Booth's age gate automatically
 - **"In Library" detection** — if an item is already in your BBLM library the button is automatically grayed out with "✔ In Library" text, updating live as downloads complete
 - **Enable / disable toggle** — turn the entire Free Items feature on or off without losing your settings
 - **Auto-scan** — configure an interval (1–24 hours) to scan automatically in the background, or trigger a manual scan at any time
